@@ -1,0 +1,57 @@
+rules:
+  - id: kotlin-log-sensitive-data
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      `$X` looks like a credential or payment identifier (password, PIN, CVV,
+      IBAN, card number, token, secret, OTP) and is written to a log. Android
+      logcat and backend log pipelines are read by many more people and
+      systems than the data's owner. Remove it from the log line or log a
+      masked value (e.g. the last 4 characters).
+    patterns:
+      - pattern-either:
+          # android.util.Log: (tag, msg[, throwable]) -> only the message
+          - pattern: Log.$FN($TAG, $ARG, ...)
+          - pattern: android.util.Log.$FN($TAG, $ARG, ...)
+          - pattern: Timber.$FN(..., $ARG, ...)
+          - pattern: Timber.tag(...).$FN(..., $ARG, ...)
+          - patterns:
+              - pattern: $LOGGER.$FN(..., $ARG, ...)
+              - metavariable-regex:
+                  metavariable: $LOGGER
+                  regex: (?i)^(?!(android\.util\.)?log$|timber$)(.*\.)?\w*(log|logger)$
+          - pattern: $FN($ARG)
+      - metavariable-regex:
+          metavariable: $FN
+          regex: ^(v|d|i|w|e|wtf|trace|debug|info|warn|warning|error|println|print)$
+      - metavariable-pattern:
+          metavariable: $ARG
+          patterns:
+            - pattern: $X
+            # passing the value through a function (mask(), hash(), redact()...)
+            # is treated as safe
+            - pattern-not-inside: $F(...)
+            - pattern-not-inside: $O.$F(...)
+            - pattern-not-inside: $O.length
+            - pattern-not-inside: $O.size
+            # presence checks such as "hasPin=${pin != null}"
+            - pattern-not-inside: $A != null
+            - pattern-not-inside: $A == null
+            - metavariable-regex:
+                metavariable: $X
+                regex: ^((.*\.)?((password|passwd|passcode|pin|cvv|cvc|iban|cardNumber|token|accessToken|refreshToken|idToken|authToken|secret|clientSecret|apiKey|otp|privateKey|mnemonic|seedPhrase)|[a-z][A-Za-z0-9]*(Password|Passwd|Passcode|Pin|PIN|Cvv|CVV|Cvc|CVC|Iban|IBAN|CardNumber|Pan|PAN|Token|Secret|ApiKey|Otp|OTP|Tan|TAN|PrivateKey|Mnemonic)))$
+            - metavariable-regex:
+                metavariable: $X
+                regex: ^(?!(.*\.)?(is|has|should|can|show|use|requires?|needs?|valid|validate|on|set|get)[A-Z])
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: "CWE-532: Insertion of Sensitive Information into Log File"
+      owasp: "A09:2021 - Security Logging and Monitoring Failures"
+      masvs: "MASVS-STORAGE-2"
+      confidence: MEDIUM
+      likelihood: MEDIUM
+      impact: MEDIUM
+      references:
+        - https://developer.android.com/privacy-and-security/risks/log-info-disclosure
+        - https://mas.owasp.org/MASTG/tests/android/MASVS-STORAGE/MASTG-TEST-0003/

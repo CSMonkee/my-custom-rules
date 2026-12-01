@@ -1,0 +1,22 @@
+rules:
+  - id: kotlin-bigdecimal-from-double
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      BigDecimal($VALUE) is built from a Double, so it inherits binary
+      floating-point error (BigDecimal(0.1) is 0.1000000000000000055...).
+      For money, build it from a String or use BigDecimal.valueOf().
+    patterns:
+      - pattern: BigDecimal($VALUE)
+      - metavariable-type:
+          metavariable: $VALUE
+          types: [Double, Float]
+    fix: BigDecimal.valueOf($VALUE)
+    metadata:
+      category: correctness
+      cwe: "CWE-681: Incorrect Conversion between Numeric Types"
+      confidence: HIGH
+      likelihood: MEDIUM
+      impact: HIGH
+      references:
+        - https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/math/BigDecimal.html#%3Cinit%3E(double)

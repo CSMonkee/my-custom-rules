@@ -1,0 +1,51 @@
+rules:
+  - id: kotlin-spring-spel-injection
+    mode: taint
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      Data from an HTTP request is parsed as a Spring Expression Language
+      (SpEL) expression. SpEL can call arbitrary Java methods, so an attacker
+      can run code on the server (for example T(java.lang.Runtime)
+      .getRuntime().exec(...)). Never parse request data as an expression;
+      pass it as a variable to a fixed expression, and evaluate with
+      SimpleEvaluationContext.forReadOnlyDataBinding() if you must evaluate.
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  fun $H(..., @$ANN(...) $P: $T, ...): $RET { ... }
+              - pattern-inside: |
+                  fun $H(..., @$ANN(...) $P: $T, ...) = $E
+              - pattern-inside: |
+                  fun $H(..., @$ANN $P: $T, ...): $RET { ... }
+              - pattern-inside: |
+                  fun $H(..., @$ANN $P: $T, ...) = $E
+              - pattern-inside: |
+                  fun $H(..., @$ANN(...) $P: $T, ...) { ... }
+              - pattern-inside: |
+                  fun $H(..., @$ANN $P: $T, ...) { ... }
+          - metavariable-regex:
+              metavariable: $ANN
+              regex: ^(RequestParam|PathVariable|RequestHeader|CookieValue|RequestBody|ModelAttribute|MatrixVariable|RequestPart)$
+          - pattern: $P
+      - pattern: '($REQ: HttpServletRequest).getParameter(...)'
+      - pattern: '($REQ: HttpServletRequest).getHeader(...)'
+      - pattern: '($REQ: HttpServletRequest).queryString'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $PARSER.parseExpression($EXPR, ...)
+              - pattern: $PARSER.parseRaw($EXPR)
+          - focus-metavariable: $EXPR
+    metadata:
+      category: security
+      subcategory: [vuln]
+      cwe: "CWE-917: Improper Neutralization of Special Elements used in an Expression Language Statement ('Expression Language Injection')"
+      owasp: "A03:2021 - Injection"
+      confidence: HIGH
+      likelihood: MEDIUM
+      impact: HIGH
+      references:
+        - https://docs.spring.io/spring-framework/reference/core/expressions/evaluation.html#expressions-evaluation-context
+        - https://owasp.org/www-community/vulnerabilities/Expression_Language_Injection

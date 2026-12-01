@@ -1,0 +1,91 @@
+rules:
+  - id: kotlin-crypto-static-iv
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      The IV/nonce here is a constant (all zeros, a literal byte array or a
+      string). Reusing an IV with the same key breaks CBC confidentiality and,
+      for AES-GCM, lets an attacker recover the authentication key and forge
+      messages. Generate a new random IV for every encryption
+      (SecureRandom().nextBytes(iv), or let the Cipher create one and read
+      cipher.iv) and store it next to the ciphertext.
+    pattern-either:
+      - pattern: IvParameterSpec(ByteArray(...))
+      - pattern: IvParameterSpec(byteArrayOf(...))
+      - pattern: IvParameterSpec("...".toByteArray(...))
+      - pattern: IvParameterSpec("...".encodeToByteArray(...))
+      - pattern: IvParameterSpec($S.toByteArray(...), ...)
+      - pattern: GCMParameterSpec($LEN, ByteArray(...))
+      - pattern: GCMParameterSpec($LEN, byteArrayOf(...))
+      - pattern: GCMParameterSpec($LEN, "...".toByteArray(...))
+      - pattern: GCMParameterSpec($LEN, $S.toByteArray(...), ...)
+      - patterns:
+          - pattern: IvParameterSpec($IV, ...)
+          - pattern-either:
+              - pattern-inside: |
+                  val $IV = ByteArray($N)
+                  ...
+              - pattern-inside: |
+                  val $IV = byteArrayOf(...)
+                  ...
+          # the array is filled after creation (SecureRandom.nextBytes,
+          # a counter, System.arraycopy, ...) so it is not constant
+          - pattern-not-inside: |
+              val $IV = ByteArray($N)
+              ...
+              $RND.$FILL(..., $IV, ...)
+              ...
+              IvParameterSpec($IV, ...)
+          - pattern-not-inside: |
+              val $IV = ByteArray($N)
+              ...
+              $FILL(..., $IV, ...)
+              ...
+              IvParameterSpec($IV, ...)
+          - pattern-not-inside: |
+              val $IV = ByteArray($N)
+              ...
+              $IV[$I] = $V
+              ...
+              IvParameterSpec($IV, ...)
+      - patterns:
+          - pattern: GCMParameterSpec($LEN, $IV, ...)
+          - pattern-either:
+              - pattern-inside: |
+                  val $IV = ByteArray($N)
+                  ...
+              - pattern-inside: |
+                  val $IV = byteArrayOf(...)
+                  ...
+          # the array is filled after creation (SecureRandom.nextBytes,
+          # a counter, System.arraycopy, ...) so it is not constant
+          - pattern-not-inside: |
+              val $IV = ByteArray($N)
+              ...
+              $RND.$FILL(..., $IV, ...)
+              ...
+              GCMParameterSpec($LEN, $IV, ...)
+          - pattern-not-inside: |
+              val $IV = ByteArray($N)
+              ...
+              $FILL(..., $IV, ...)
+              ...
+              GCMParameterSpec($LEN, $IV, ...)
+          - pattern-not-inside: |
+              val $IV = ByteArray($N)
+              ...
+              $IV[$I] = $V
+              ...
+              GCMParameterSpec($LEN, $IV, ...)
+    metadata:
+      category: security
+      subcategory: [vuln]
+      cwe: "CWE-329: Generation of Predictable IV with CBC Mode"
+      owasp: "A02:2021 - Cryptographic Failures"
+      masvs: "MASVS-CRYPTO-1"
+      confidence: HIGH
+      likelihood: MEDIUM
+      impact: HIGH
+      references:
+        - https://mas.owasp.org/MASTG/knowledge/android/MASVS-CRYPTO/MASTG-KNOW-0013/
+        - https://csrc.nist.gov/pubs/sp/800/38/d/final

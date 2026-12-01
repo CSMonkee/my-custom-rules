@@ -1,0 +1,28 @@
+rules:
+  - id: kotlin-pbkdf2-low-iteration-count
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      PBEKeySpec is used with $ITER iterations. Below 100,000 iterations a
+      leaked hash or encrypted blob can be brute-forced cheaply on GPUs (OWASP
+      currently recommends 600,000 for PBKDF2-HMAC-SHA256 and 210,000 for
+      PBKDF2-HMAC-SHA512). Raise the count, or prefer Argon2id / scrypt, and
+      on Android prefer a hardware-backed Keystore key over a password-derived one.
+    patterns:
+      - pattern-either:
+          - pattern: PBEKeySpec($PW, $SALT, $ITER, ...)
+          - pattern: javax.crypto.spec.PBEKeySpec($PW, $SALT, $ITER, ...)
+      - metavariable-comparison:
+          metavariable: $ITER
+          comparison: $ITER < 100000
+    metadata:
+      category: security
+      subcategory: [vuln]
+      cwe: "CWE-916: Use of Password Hash With Insufficient Computational Effort"
+      owasp: "A02:2021 - Cryptographic Failures"
+      masvs: "MASVS-CRYPTO-2"
+      confidence: HIGH
+      likelihood: LOW
+      impact: HIGH
+      references:
+        - https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2

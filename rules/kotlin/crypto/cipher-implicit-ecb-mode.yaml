@@ -1,0 +1,31 @@
+rules:
+  - id: kotlin-cipher-implicit-ecb-mode
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      Cipher.getInstance("$ALG") names only the algorithm, so the provider
+      picks the mode and padding. On Android and the JDK the default for
+      AES/DES is ECB, which leaks patterns in the plaintext and gives no
+      integrity. Always give the full transformation, e.g.
+      "AES/GCM/NoPadding" with a fresh random 12-byte IV per message.
+    patterns:
+      - pattern-either:
+          - pattern: Cipher.getInstance("$ALG")
+          - pattern: Cipher.getInstance("$ALG", ...)
+          - pattern: javax.crypto.Cipher.getInstance("$ALG")
+          - pattern: javax.crypto.Cipher.getInstance("$ALG", ...)
+      - metavariable-regex:
+          metavariable: $ALG
+          regex: (?i)^(AES|DES|DESede|TripleDES|Blowfish|RC2|AES_128|AES_256)$
+    metadata:
+      category: security
+      subcategory: [vuln]
+      cwe: "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+      owasp: "A02:2021 - Cryptographic Failures"
+      masvs: "MASVS-CRYPTO-1"
+      confidence: HIGH
+      likelihood: MEDIUM
+      impact: MEDIUM
+      references:
+        - https://developer.android.com/privacy-and-security/risks/broken-cryptographic-algorithm
+        - https://mas.owasp.org/MASTG/tests/android/MASVS-CRYPTO/MASTG-TEST-0014/

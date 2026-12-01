@@ -1,0 +1,31 @@
+rules:
+  - id: kotlin-webview-file-url-access-enabled
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      This WebView lets JavaScript loaded from file:// URLs read other local
+      files (or any origin). A malicious or injected local HTML file can then
+      steal app data such as session tokens. Leave these settings at their
+      default (false) and load local content with WebViewAssetLoader.
+    pattern-either:
+      - pattern: $S.allowUniversalAccessFromFileURLs = true
+      - pattern: $S.allowFileAccessFromFileURLs = true
+      - pattern: $S.setAllowUniversalAccessFromFileURLs(true)
+      - pattern: $S.setAllowFileAccessFromFileURLs(true)
+      # inside settings.apply { ... } / with(settings) { ... }
+      - pattern: allowUniversalAccessFromFileURLs = true
+      - pattern: allowFileAccessFromFileURLs = true
+      - pattern: setAllowUniversalAccessFromFileURLs(true)
+      - pattern: setAllowFileAccessFromFileURLs(true)
+    metadata:
+      category: security
+      subcategory: [vuln]
+      cwe: "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor"
+      owasp: "A05:2021 - Security Misconfiguration"
+      masvs: "MASVS-PLATFORM-2"
+      confidence: HIGH
+      likelihood: LOW
+      impact: HIGH
+      references:
+        - https://developer.android.com/privacy-and-security/risks/webview-unsafe-file-inclusion
+        - https://developer.android.com/reference/androidx/webkit/WebViewAssetLoader

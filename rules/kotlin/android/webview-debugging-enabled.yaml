@@ -1,0 +1,30 @@
+rules:
+  - id: kotlin-webview-contents-debugging-enabled
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      WebView.setWebContentsDebuggingEnabled(true) is called outside a
+      debug-build check. Anyone with USB access (or malware using ADB) can
+      attach Chrome DevTools to the app's WebViews in release builds and read
+      or change page content, cookies and tokens. Pass BuildConfig.DEBUG, or
+      guard the call with `if (BuildConfig.DEBUG)`.
+    patterns:
+      - pattern-either:
+          - pattern: WebView.setWebContentsDebuggingEnabled(true)
+          - pattern: android.webkit.WebView.setWebContentsDebuggingEnabled(true)
+      - pattern-not-inside: |
+          if (<... BuildConfig.DEBUG ...>) { ... }
+      - pattern-not-inside: |
+          if (<... BuildConfig.DEBUG ...>) { ... } else { ... }
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: "CWE-489: Active Debug Code"
+      owasp: "A05:2021 - Security Misconfiguration"
+      masvs: "MASVS-RESILIENCE-4"
+      confidence: MEDIUM
+      likelihood: LOW
+      impact: MEDIUM
+      references:
+        - https://developer.android.com/reference/android/webkit/WebView#setWebContentsDebuggingEnabled(boolean)
+        - https://mas.owasp.org/MASTG/tests/android/MASVS-RESILIENCE/MASTG-TEST-0039/

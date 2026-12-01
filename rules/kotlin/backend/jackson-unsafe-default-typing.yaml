@@ -1,0 +1,35 @@
+rules:
+  - id: kotlin-jackson-unsafe-polymorphic-typing
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      Jackson is set up to pick the class to instantiate from the JSON itself
+      (default typing with no allow-list, or @JsonTypeInfo(use = Id.CLASS)).
+      An attacker who controls the JSON can then name a "gadget" class on the
+      classpath and get remote code execution. Use @JsonTypeInfo(use =
+      Id.NAME) with @JsonSubTypes, or activateDefaultTyping() with a
+      BasicPolymorphicTypeValidator that allows only your own packages.
+    pattern-either:
+      - pattern: $MAPPER.enableDefaultTyping(...)
+      - pattern: $MAPPER.enableDefaultTypingAsProperty(...)
+      - pattern: $MAPPER.activateDefaultTyping(LaissezFaireSubTypeValidator.instance, ...)
+      - pattern: $MAPPER.activateDefaultTypingAsProperty(LaissezFaireSubTypeValidator.instance, ...)
+      - pattern: $B.activateDefaultTyping(LaissezFaireSubTypeValidator.instance, ...)
+      # Kotlin annotation-argument patterns are unreliable in Semgrep, so
+      # match the enum constant itself (it is only meaningful in @JsonTypeInfo
+      # or a TypeResolverBuilder).
+      - pattern: JsonTypeInfo.Id.CLASS
+      - pattern: JsonTypeInfo.Id.MINIMAL_CLASS
+      - pattern: com.fasterxml.jackson.annotation.JsonTypeInfo.Id.CLASS
+      - pattern: com.fasterxml.jackson.annotation.JsonTypeInfo.Id.MINIMAL_CLASS
+    metadata:
+      category: security
+      subcategory: [vuln]
+      cwe: "CWE-502: Deserialization of Untrusted Data"
+      owasp: "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+      likelihood: LOW
+      impact: HIGH
+      references:
+        - https://cowtowncoder.medium.com/on-jackson-cves-dont-panic-here-is-what-you-need-to-know-54cd0d6e8062
+        - https://github.com/FasterXML/jackson-docs/wiki/JacksonPolymorphicDeserialization
