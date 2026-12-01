@@ -1,0 +1,54 @@
+rules:
+  - id: kotlin-objectinputstream-without-filter
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      An ObjectInputStream is read with readObject() and no ObjectInputFilter
+      is set on it. If the bytes can come from a file, network, cache, Intent
+      or another app, an attacker can send a serialized "gadget chain" and get
+      code execution or denial of service. Prefer a data format such as JSON
+      or Protobuf; if Java serialization is unavoidable, call
+      setObjectInputFilter() with an allow-list (Java 9+ / Android API 33+)
+      or subclass ObjectInputStream and allow-list classes in resolveClass().
+    patterns:
+      - pattern-either:
+          - pattern: ObjectInputStream(...).readObject()
+          - pattern: ObjectInputStream(...).readUnshared()
+          - patterns:
+              - pattern-either:
+                  - pattern: $OIS.readObject()
+                  - pattern: $OIS.readUnshared()
+              - pattern-either:
+                  - pattern-inside: |
+                      val $OIS = ObjectInputStream(...)
+                      ...
+                  - pattern-inside: |
+                      ObjectInputStream(...).use { $OIS -> ... }
+                  - pattern-inside: |
+                      ObjectInputStream(...).use { ... }
+              - pattern-not-inside: |
+                  $OIS.setObjectInputFilter(...)
+                  ...
+              - pattern-not-inside: |
+                  $OIS.objectInputFilter = $F
+                  ...
+          - patterns:
+              # `ObjectInputStream(x).use { it.readObject() }`
+              - pattern: it.readObject()
+              - pattern-inside: |
+                  ObjectInputStream(...).use { ... }
+              - pattern-not-inside: |
+                  it.setObjectInputFilter(...)
+                  ...
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: "CWE-502: Deserialization of Untrusted Data"
+      owasp: "A08:2021 - Software and Data Integrity Failures"
+      masvs: "MASVS-CODE-4"
+      confidence: MEDIUM
+      likelihood: LOW
+      impact: HIGH
+      references:
+        - https://docs.oracle.com/en/java/javase/21/core/serialization-filtering1.html
+        - https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html#java

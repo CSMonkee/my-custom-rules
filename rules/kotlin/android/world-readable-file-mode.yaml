@@ -1,0 +1,30 @@
+rules:
+  - id: kotlin-android-world-readable-file-mode
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      MODE_WORLD_READABLE / MODE_WORLD_WRITEABLE make this file or
+      SharedPreferences readable or writable by every other app on the device.
+      They are deprecated since API 17 and throw a SecurityException from API
+      24, so this is either a data leak on old devices or a crash on new ones.
+      Use Context.MODE_PRIVATE and share data through a ContentProvider or
+      FileProvider with explicit permissions.
+    pattern-either:
+      - pattern: Context.MODE_WORLD_READABLE
+      - pattern: Context.MODE_WORLD_WRITEABLE
+      - pattern: android.content.Context.MODE_WORLD_READABLE
+      - pattern: android.content.Context.MODE_WORLD_WRITEABLE
+      - pattern: MODE_WORLD_READABLE
+      - pattern: MODE_WORLD_WRITEABLE
+    metadata:
+      category: security
+      subcategory: [vuln]
+      cwe: "CWE-276: Incorrect Default Permissions"
+      owasp: "A01:2021 - Broken Access Control"
+      masvs: "MASVS-STORAGE-1"
+      confidence: HIGH
+      likelihood: MEDIUM
+      impact: HIGH
+      references:
+        - https://developer.android.com/reference/android/content/Context#MODE_WORLD_READABLE
+        - https://mas.owasp.org/MASTG/tests/android/MASVS-STORAGE/MASTG-TEST-0001/

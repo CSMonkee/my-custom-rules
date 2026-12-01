@@ -1,0 +1,126 @@
+rules:
+  - id: kotlin-spring-path-traversal
+    mode: taint
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      Data from an HTTP request (a parameter, header, path variable or an
+      uploaded file's original name) is used to build a file system path. An
+      attacker can use "../" sequences or an absolute path to read, overwrite
+      or delete files outside the intended directory. Use a server-generated
+      file name, or reduce the input to a bare file name
+      (Path.of(input).fileName) and check that the normalized path still
+      starts with the base directory before using it.
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  fun $H(..., @$ANN(...) $P: $T, ...): $RET { ... }
+              - pattern-inside: |
+                  fun $H(..., @$ANN(...) $P: $T, ...) = $E
+              - pattern-inside: |
+                  fun $H(..., @$ANN $P: $T, ...): $RET { ... }
+              - pattern-inside: |
+                  fun $H(..., @$ANN $P: $T, ...) = $E
+              - pattern-inside: |
+                  fun $H(..., @$ANN(...) $P: $T, ...) { ... }
+              - pattern-inside: |
+                  fun $H(..., @$ANN $P: $T, ...) { ... }
+          - metavariable-regex:
+              metavariable: $ANN
+              regex: ^(RequestParam|PathVariable|RequestHeader|CookieValue|RequestBody|ModelAttribute|MatrixVariable|RequestPart)$
+          # numeric, boolean, UUID and date parameters cannot carry ../
+          - metavariable-regex:
+              metavariable: $T
+              regex: ^(?!(Long|Int|Short|Byte|Double|Float|Boolean|UUID|BigDecimal|BigInteger|LocalDate|LocalDateTime|Instant|OffsetDateTime|ZonedDateTime)\??$)
+          - pattern: $P
+      - pattern: '($F: MultipartFile).originalFilename'
+      - pattern: '($F: MultipartFile).getOriginalFilename()'
+      - pattern: '($F: MultipartFile?)?.originalFilename'
+      - pattern: '($REQ: HttpServletRequest).getParameter(...)'
+      - pattern: '($REQ: HttpServletRequest).getHeader(...)'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: File($X)
+              - pattern: File($BASE, $X)
+              - pattern: java.io.File($X)
+              - pattern: java.io.File($BASE, $X)
+              - pattern: Paths.get(..., $X, ...)
+              - pattern: Path.of(..., $X, ...)
+              - pattern: '($BASEP: Path).resolve($X)'
+              - pattern: FileInputStream($X)
+              - pattern: FileOutputStream($X, ...)
+              - pattern: FileReader($X, ...)
+              - pattern: FileWriter($X, ...)
+              - pattern: FileSystemResource($X)
+              - pattern: RandomAccessFile($X, ...)
+          - focus-metavariable: $X
+          # the function checks the resolved path against a base directory
+          - pattern-not-inside: |
+              fun $F(...): $R {
+                ...
+                if (<... $A.startsWith($B) ...>) $S
+                ...
+              }
+          - pattern-not-inside: |
+              fun $F(...): $R {
+                ...
+                if (<... $A.startsWith($B) ...>) $S else $S2
+                ...
+              }
+          - pattern-not-inside: |
+              fun $F(...): $R {
+                ...
+                require(<... $A.startsWith($B) ...>)
+                ...
+              }
+          - pattern-not-inside: |
+              fun $F(...): $R {
+                ...
+                check(<... $A.startsWith($B) ...>)
+                ...
+              }
+          - pattern-not-inside: |
+              fun $F(...) {
+                ...
+                if (<... $A.startsWith($B) ...>) $S
+                ...
+              }
+          - pattern-not-inside: |
+              fun $F(...) {
+                ...
+                if (<... $A.startsWith($B) ...>) $S else $S2
+                ...
+              }
+          - pattern-not-inside: |
+              fun $F(...) {
+                ...
+                require(<... $A.startsWith($B) ...>)
+                ...
+              }
+          - pattern-not-inside: |
+              fun $F(...) {
+                ...
+                check(<... $A.startsWith($B) ...>)
+                ...
+              }
+    pattern-sanitizers:
+      - pattern: FilenameUtils.getName(...)
+      - pattern: Paths.get(...).fileName
+      - pattern: Path.of(...).fileName
+      - pattern: File(...).name
+      - pattern: $X.toLong()
+      - pattern: $X.toInt()
+      - pattern: UUID.fromString(...)
+    metadata:
+      category: security
+      subcategory: [vuln]
+      cwe: "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp: "A01:2021 - Broken Access Control"
+      confidence: HIGH
+      likelihood: MEDIUM
+      impact: HIGH
+      references:
+        - https://owasp.org/www-community/attacks/Path_Traversal
+        - https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html

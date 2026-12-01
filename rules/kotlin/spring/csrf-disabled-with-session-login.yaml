@@ -1,0 +1,93 @@
+rules:
+  - id: kotlin-spring-csrf-disabled-with-session-login
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      CSRF protection is disabled in a security configuration that also
+      enables a browser session login (formLogin, oauth2Login, saml2Login or
+      rememberMe). Those logins authenticate with a session cookie that the
+      browser sends automatically, so any web page the user visits can submit
+      state-changing requests (transfers, profile changes) on their behalf.
+      Keep CSRF enabled for session-based endpoints; disable it only for
+      stateless APIs that use bearer tokens, in a separate SecurityFilterChain.
+    patterns:
+      # the same function (block or expression body) also enables a
+      # browser session login
+      - pattern-either:
+          - patterns:
+              - pattern-inside: |
+                  fun $F(...): $R { $...BODY }
+              - metavariable-pattern:
+                  metavariable: $...BODY
+                  pattern-either:
+                    - pattern: formLogin { ... }
+                    - pattern: oauth2Login { ... }
+                    - pattern: saml2Login { ... }
+                    - pattern: rememberMe { ... }
+                    - pattern: $L.formLogin(...)
+                    - pattern: $L.oauth2Login(...)
+                    - pattern: $L.saml2Login(...)
+                    - pattern: $L.rememberMe(...)
+          - patterns:
+              - pattern-inside: |
+                  fun $F(...) { $...BODY }
+              - metavariable-pattern:
+                  metavariable: $...BODY
+                  pattern-either:
+                    - pattern: formLogin { ... }
+                    - pattern: oauth2Login { ... }
+                    - pattern: saml2Login { ... }
+                    - pattern: rememberMe { ... }
+                    - pattern: $L.formLogin(...)
+                    - pattern: $L.oauth2Login(...)
+                    - pattern: $L.saml2Login(...)
+                    - pattern: $L.rememberMe(...)
+          - patterns:
+              - pattern-inside: fun $F(...) = $EXPR
+              - metavariable-pattern:
+                  metavariable: $EXPR
+                  pattern-either:
+                    - pattern: formLogin { ... }
+                    - pattern: oauth2Login { ... }
+                    - pattern: saml2Login { ... }
+                    - pattern: rememberMe { ... }
+                    - pattern: $L.formLogin(...)
+                    - pattern: $L.oauth2Login(...)
+                    - pattern: $L.saml2Login(...)
+                    - pattern: $L.rememberMe(...)
+          - patterns:
+              - pattern-inside: 'fun $F(...): $R = $EXPR'
+              - metavariable-pattern:
+                  metavariable: $EXPR
+                  pattern-either:
+                    - pattern: formLogin { ... }
+                    - pattern: oauth2Login { ... }
+                    - pattern: saml2Login { ... }
+                    - pattern: rememberMe { ... }
+                    - pattern: $L.formLogin(...)
+                    - pattern: $L.oauth2Login(...)
+                    - pattern: $L.saml2Login(...)
+                    - pattern: $L.rememberMe(...)
+      - pattern-either:
+          # Kotlin DSL: http { csrf { disable() } }
+          - pattern: csrf { disable() }
+          # Java-style configurer API
+          - pattern: $H.csrf().disable()
+          - pattern: '$H.csrf { it.disable() }'
+          - pattern: '$H.csrf { $C -> $C.disable() }'
+          - pattern: $H.csrf(AbstractHttpConfigurer<*, *>::disable)
+          - pattern: $H.csrf(CsrfConfigurer<HttpSecurity>::disable)
+          - pattern: '$H.csrf { $C: $T -> $C.disable() }'
+          # WebFlux
+          - pattern: $H.csrf(ServerHttpSecurity.CsrfSpec::disable)
+    metadata:
+      category: security
+      subcategory: [vuln]
+      cwe: "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp: "A01:2021 - Broken Access Control"
+      confidence: HIGH
+      likelihood: MEDIUM
+      impact: HIGH
+      references:
+        - https://docs.spring.io/spring-security/reference/features/exploits/csrf.html#csrf-when
+        - https://docs.spring.io/spring-security/reference/servlet/configuration/kotlin.html

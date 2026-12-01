@@ -1,0 +1,40 @@
+rules:
+  - id: kotlin-spring-requestparam-to-jdbctemplate-sqli
+    mode: taint
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      A Spring request parameter flows into the SQL string of a JdbcTemplate
+      call. An attacker can change the query. Pass the value as a bind
+      parameter (a ? placeholder plus an argument) instead of building the
+      SQL string.
+    pattern-sources:
+      - patterns:
+          - pattern-inside: |
+              fun $HANDLER(..., @RequestParam $PARAM: $TYPE, ...): $RET { ... }
+          - pattern: $PARAM
+      - patterns:
+          - pattern-inside: |
+              fun $HANDLER(..., @PathVariable $PARAM: $TYPE, ...): $RET { ... }
+          - pattern: $PARAM
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: '($JDBC: JdbcTemplate).query($SQL, ...)'
+              - pattern: '($JDBC: JdbcTemplate).queryForObject($SQL, ...)'
+              - pattern: '($JDBC: JdbcTemplate).queryForList($SQL, ...)'
+              - pattern: '($JDBC: JdbcTemplate).update($SQL, ...)'
+              - pattern: '($JDBC: JdbcTemplate).execute($SQL, ...)'
+          - focus-metavariable: $SQL
+    pattern-sanitizers:
+      - pattern: '($X: Long)'
+      - pattern: '($X: Int)'
+    metadata:
+      category: security
+      cwe: "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp: "A03:2021 - Injection"
+      confidence: MEDIUM
+      likelihood: MEDIUM
+      impact: HIGH
+      references:
+        - https://docs.semgrep.dev/writing-rules/data-flow/taint-mode/overview

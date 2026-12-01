@@ -1,0 +1,44 @@
+rules:
+  - id: kotlin-android-biometricprompt-without-cryptoobject
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      BiometricPrompt.authenticate() is called without a CryptoObject, so the
+      biometric check is only a UI event: on a rooted or instrumented device
+      (e.g. Frida hooking onAuthenticationSucceeded) it can be bypassed
+      without the user's fingerprint or face. For anything that unlocks
+      credentials or authorises a transaction, pass a CryptoObject wrapping a
+      Keystore key created with setUserAuthenticationRequired(true), and use
+      the key in the success callback.
+    pattern-either:
+      - pattern: BiometricPrompt(...).authenticate($INFO)
+      - patterns:
+          - pattern: $PROMPT.authenticate($INFO)
+          - pattern-either:
+              - pattern-inside: |
+                  $PROMPT = BiometricPrompt(...)
+                  ...
+              - pattern-inside: |
+                  val $PROMPT = BiometricPrompt(...)
+                  ...
+              - pattern-inside: |
+                  var $PROMPT = BiometricPrompt(...)
+                  ...
+      - patterns:
+          # fields such as `private lateinit var biometricPrompt: BiometricPrompt`
+          - pattern: $PROMPT.authenticate($INFO)
+          - metavariable-regex:
+              metavariable: $PROMPT
+              regex: (?i)^(this\.)?\w*biometric\w*$
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: "CWE-287: Improper Authentication"
+      owasp: "A07:2021 - Identification and Authentication Failures"
+      masvs: "MASVS-AUTH-2"
+      confidence: MEDIUM
+      likelihood: LOW
+      impact: HIGH
+      references:
+        - https://developer.android.com/identity/sign-in/biometric-auth#crypto
+        - https://mas.owasp.org/MASTG/tests/android/MASVS-AUTH/MASTG-TEST-0018/

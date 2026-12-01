@@ -1,0 +1,64 @@
+rules:
+  - id: kotlin-android-untrusted-input-to-sqlite
+    mode: taint
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      Data from an Intent, deep-link Uri or a ContentProvider caller flows
+      into the SQL text of a SQLite call. Another app, a malicious link or a
+      web page can change the query and read or modify the local database.
+      Pass the value as a bind argument (? plus selectionArgs/bindArgs) or use
+      a Room @Query with parameters.
+    pattern-sources:
+      - pattern: $INTENT.getStringExtra(...)
+      - pattern: $INTENT.getCharSequenceExtra(...)
+      - pattern: $INTENT.extras?.getString(...)
+      - pattern: $INTENT.extras!!.getString(...)
+      - pattern: $INTENT.dataString
+      - pattern: $URI.getQueryParameter(...)
+      - pattern: $URI.getQueryParameters(...)
+      - pattern: $URI.lastPathSegment
+      - pattern: $URI.pathSegments
+      - pattern: $URI.fragment
+      - pattern: $URI?.getQueryParameter(...)
+      - pattern: $URI?.getQueryParameters(...)
+      - pattern: $URI?.lastPathSegment
+      - pattern: $URI?.pathSegments
+      - pattern: $INTENT?.getStringExtra(...)
+      # arguments of an (exported) ContentProvider's query/update/delete
+      - patterns:
+          - pattern-inside: |
+              override fun $M($URI: Uri, ..., $SEL: String?, ...): $R { ... }
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(query|update|delete)$
+          - pattern: $SEL
+          - metavariable-regex:
+              metavariable: $SEL
+              regex: ^(selection|sortOrder|where|whereClause)$
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $DB.rawQuery($SQL, ...)
+              - pattern: $DB.execSQL($SQL, ...)
+              - pattern: $DB.compileStatement($SQL)
+              - pattern: $DB.rawQueryWithFactory($F, $SQL, ...)
+          - focus-metavariable: $SQL
+    pattern-sanitizers:
+      - pattern: $X.toLong()
+      - pattern: $X.toInt()
+      - pattern: $X.toLongOrNull()
+      - pattern: $X.toIntOrNull()
+      - pattern: DatabaseUtils.sqlEscapeString(...)
+    metadata:
+      category: security
+      subcategory: [vuln]
+      cwe: "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp: "A03:2021 - Injection"
+      masvs: "MASVS-CODE-4"
+      confidence: HIGH
+      likelihood: MEDIUM
+      impact: HIGH
+      references:
+        - https://developer.android.com/privacy-and-security/risks/sql-injection
+        - https://mas.owasp.org/MASTG/tests/android/MASVS-CODE/MASTG-TEST-0025/

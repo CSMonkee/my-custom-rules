@@ -1,0 +1,26 @@
+rules:
+  - id: kotlin-webview-ssl-error-proceed
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      onReceivedSslError() calls proceed(), so the WebView loads the page even
+      when its TLS certificate is invalid and the connection can be
+      intercepted. Call handler.cancel() (the default behaviour) instead.
+    patterns:
+      - pattern-inside: |
+          override fun onReceivedSslError($VIEW: $VT, $HANDLER: $HT, $ERR: $ET) { ... }
+      - pattern-either:
+          - pattern: $HANDLER.proceed()
+          - pattern: $HANDLER?.proceed()
+    metadata:
+      category: security
+      subcategory: [vuln]
+      cwe: "CWE-295: Improper Certificate Validation"
+      owasp: "A02:2021 - Cryptographic Failures"
+      masvs: "MASVS-NETWORK-1"
+      confidence: HIGH
+      likelihood: MEDIUM
+      impact: HIGH
+      references:
+        - https://developer.android.com/reference/android/webkit/WebViewClient#onReceivedSslError(android.webkit.WebView,%20android.webkit.SslErrorHandler,%20android.net.http.SslError)
+        - https://mas.owasp.org/MASTG/tests/android/MASVS-NETWORK/MASTG-TEST-0021/
